@@ -1,0 +1,518 @@
+import time
+import os
+from flask import Flask, jsonify, request
+from rtugui import apibox
+
+if not (os.path.exists("status_led.txt")):
+    with open("status_led.txt", "w", encoding="utf-8") as file:
+        file.write("0")
+        file.close()
+
+    os.system(f"attrib +h status_led.txt")
+
+app = Flask(__name__)
+rtu = apibox()
+
+
+# Get Locker Status
+@app.route('/api/v1/lockers/connect', methods=['POST'])
+def get_connect():
+    data = request.json
+    port = data.get('port')
+    rtu.connectbox(port)
+    response = {
+        "status": rtu.dataconnect
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/status', methods=['POST'])
+def get_locker_status():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    with open("status_led.txt", "r", encoding="utf-8") as file:
+        content = file.read()
+        status_led = content
+        file.close()
+
+    rtu.ReadRtupacket(cabinet_id, locker_id, 0, 6, 'status')
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status_door_lock": rtu.dataread["status_door_lock"],
+        "light_status": status_led,
+        "loadcell_value": rtu.dataread["weight_mass"],
+        "status": rtu.registers[902]["value"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/loadcell', methods=['POST'])
+def get_locker_loadcell():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.ReadRtupacket(cabinet_id, locker_id, 0, 6, "loadcell")
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "loadcell_value": rtu.dataread["weight_mass"],
+        "number_device": rtu.dataread["number_device"],
+        "status": rtu.registers[901]["value"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/lightcolor', methods=['POST'])
+def get_locker_lightcolor():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.ReadRtupacket(1, 264, 2)
+    value = rtu.registers[264]["value"]
+    byte_array = value.to_bytes(4, byteorder='big')
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "rgbcolor": [byte_array[1], byte_array[2], byte_array[3]]  # Example loadcell value
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/version', methods=['POST'])
+def get_locker_version():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.ReadRtupacket(cabinet_id, locker_id, 0, 6)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "sw_verion": rtu.versionsf,
+        "hw_verion": rtu.versionhw
+    }
+
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/statuscam', methods=['POST'])
+def get_locker_statuscam():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.ReadRtupacket(cabinet_id, locker_id, 0, 6)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status_charger"]
+    }
+    return jsonify(response)
+
+@app.route('/api/v1/lockers/camera', methods=['POST'])
+def get_locker_camera():
+    data = request.json
+
+    locker_id  = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+
+    if locker_id is None or cabinet_id is None:
+        return {
+            "status": "error",
+            "message": "locker_id and cabinet_id required"
+        }, 400
+
+    # บอก RTU ว่ากำลังคุยกับ cabinet ไหน
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    # อ่าน register กล้อง
+    # อ่านตั้งแต่ 600 → 604 (รวม 3 ค่า)
+    rtu.ReadRtupacket(cabinet_id, locker_id, 600, 3)
+
+    cam_state  = rtu.dataread.get(600, 0)
+    cam_raw    = rtu.dataread.get(602, 0)
+    cam_alive  = rtu.dataread.get(604, 0)
+
+    # แปลงสถานะให้อ่านง่าย (GUI friendly)
+    if cam_alive == 0:
+        status_text = "offline"
+    elif cam_state == 1:
+        status_text = "empty"
+    elif cam_state == 2:
+        status_text = "object"
+    else:
+        status_text = "unknown"
+
+    return {
+        "status": "ok",
+        "cabinet_id": cabinet_id,
+        "locker_id": locker_id,
+        "camera": {
+            "alive": cam_alive,
+            "state": cam_state,
+            "state_text": status_text,
+            "raw": cam_raw
+        }
+    }
+
+
+
+
+@app.route('/api/v1/lockers/getrawvalueloadcell', methods=['POST'])
+def set_locker_getrawvalueloadcell():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.ReadRtupacket(cabinet_id, locker_id, 764, 11, "getrawvalueloadcell")
+
+    retry_count = 0
+    max_retry = 10
+
+    while rtu.registers[900]["value"] == 0 and retry_count <= max_retry:
+        rtu.ReadRtupacket(cabinet_id, locker_id, 764, 11, "getrawvalueloadcell")
+        retry_count += 1
+
+    if rtu.registers[900]["value"] == 1:
+        response = {
+            "cabinet_id": rtu.dataread["cabinet_id"],
+            "locker_id": rtu.dataread["id"],
+            "rawloadcell": rtu.registers[764]["value"],
+            "WeightScaling": rtu.registers[768]["value"],
+            "slop_loadcell": rtu.registers[776]["value"],
+            "offset": rtu.registers[772]["value"],
+
+            "RawValueOffsetZero": rtu.registers[780]["value"],
+            "SetWeightperdevice": rtu.registers[784]["value"],
+            "status": rtu.registers[900]["value"]
+        }
+
+        return jsonify(response)
+    else:
+        response = {
+            "cabinet_id": rtu.dataread["cabinet_id"],
+            "locker_id": rtu.dataread["id"],
+            "rawloadcell": rtu.registers[764]["value"],
+            "WeightScaling": rtu.registers[768]["value"],
+            "slop_loadcell": rtu.registers[776]["value"],
+            "offset": rtu.registers[772]["value"],
+
+            "RawValueOffsetZero": rtu.registers[780]["value"],
+            "SetWeightperdevice": rtu.registers[784]["value"],
+            "status": rtu.registers[900]["value"]
+        }
+
+        return jsonify(response)
+
+
+@app.route('/api/v1/lockers/setzero', methods=['POST'])
+def set_locker_setzero():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 788, 1, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/setweightperdevice', methods=['POST'])
+def set_locker_setweightperdevice():
+    data = request.json
+    locker_id = data.get('locker_id')
+    value = data.get('value')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    # rtu.ReadRtupacket(cabinet_id, locker_id, 0, 6)
+    rtu.SendRtu(cabinet_id, locker_id, 784, value, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/calibrationloadcell', methods=['POST'])
+def set_locker_calibrationloadcell():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+    sloop = data.get('sloop')
+    offset = data.get('offset')
+    s = int(sloop * 1000000)
+    off = int(offset * 10000)
+    print(s, off)
+
+    rtu.SendRtu(cabinet_id, locker_id, 776, s, 4)
+    time.sleep(0.3)
+    rtu.SendRtu(cabinet_id, locker_id, 772, off, 4)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/lockeroc', methods=['POST'])
+def set_locker_lockeroc():
+    data = request.json
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+    locker_id = data.get('locker_id')
+    value = data.get('value')
+
+    rtu.SendRtu(cabinet_id, locker_id, 20, value, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/lightoc', methods=['POST'])
+def set_locker_lightoc():
+    global status_led
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+    value = data.get('value')
+    color = data.get('color')
+    if value == 1:
+        os.system(f"attrib -h status_led.txt")
+        with open("status_led.txt", "w", encoding="utf-8") as file:
+            file.write("1")
+            file.close()
+        os.system(f"attrib +h status_led.txt")
+
+        rtu.send_command_to_open_lights(cabinet_id, locker_id, color[0], color[1], color[2])
+    else:
+        os.system(f"attrib -h status_led.txt")
+        with open("status_led.txt", "w", encoding="utf-8") as file:
+            file.write("0")
+            file.close()
+        os.system(f"attrib +h status_led.txt")
+
+        rtu.send_command_to_open_lights(cabinet_id, locker_id, 0, 0, 0)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/reset', methods=['POST'])
+def set_locker_reset():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 48, 1, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/setnamewifiap', methods=['POST'])
+def set_locker_setnamewifiap():
+    data = request.json
+    locker_id = data.get('locker_id')
+    ssid = data.get('ssid')
+    password = data.get('password')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 104, ssid, 16)
+    time.sleep(0.3)
+    rtu.ReadRtupacket(cabinet_id, locker_id, 104, 16)
+    time.sleep(0.3)
+    ssid = rtu.dataread["data"]
+
+    rtu.SendRtu(cabinet_id, locker_id, 120, password, 16)
+    time.sleep(0.3)
+    rtu.ReadRtupacket(cabinet_id, locker_id, 120, 16)
+    time.sleep(0.3)
+    pw = rtu.dataread["data"]
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"],
+        "ssid": ssid,
+        "password": pw
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/setnamewificlient', methods=['POST'])
+def set_locker_setnamewifiClient():
+    data = request.json
+    locker_id = data.get('locker_id')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+    ssid = data.get('ssid')
+    password = data.get('password')
+
+    # rtu.ReadRtupacket(cabinet_id, locker_id, "ID_Board", 6)
+    # time.sleep(0.3)
+
+    rtu.SendRtu(cabinet_id, locker_id, 136, ssid, 16)
+    time.sleep(0.3)
+    rtu.ReadRtupacket(cabinet_id, locker_id, 136, 16)
+    time.sleep(0.3)
+    ssid = rtu.dataread["data"]
+
+    rtu.SendRtu(cabinet_id, locker_id, 152, password, 16)
+    time.sleep(0.3)
+    rtu.ReadRtupacket(cabinet_id, locker_id, 152, 16)
+    time.sleep(0.3)
+    pw = rtu.dataread["data"]
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"],
+        "ssid": ssid,
+        "password": pw
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/lockerwifiap', methods=['POST'])
+def set_locker_lockerwifiap():
+    data = request.json
+    locker_id = data.get('locker_id')
+    value = data.get('value')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 100, value, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/lockerwificlient', methods=['POST'])
+def set_locker_lockerwificlient():
+    data = request.json
+    locker_id = data.get('locker_id')
+    value = data.get('value')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 102, value, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/changidlocker', methods=['POST'])
+def set_locker_changidlocker():
+    data = request.json
+    locker_id = data.get('locker_id')
+    id_chang = data.get('id_chang')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 14, id_chang, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/setbusser', methods=['POST'])
+def set_locker_setbusser():
+    data = request.json
+    locker_id = data.get('locker_id')
+    value = data.get('value')
+    cabinet_id = data.get('cabinet_id')
+    rtu.dataread["cabinet_id"] = cabinet_id
+
+    rtu.SendRtu(cabinet_id, locker_id, 24, value, 2)
+
+    response = {
+        "cabinet_id": rtu.dataread["cabinet_id"],
+        "locker_id": rtu.dataread["id"],
+        "status": rtu.dataread["status"]
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/broadcast', methods=['POST'])
+def set_locker_broadcast():
+    data = request.json
+    cabinet_id = data.get('cabinet_id')
+
+    rtu.pingcabinet(cabinet_id, "load")
+
+    response = {
+        "Status_active": rtu.json_data
+    }
+    return jsonify(response)
+
+
+@app.route('/api/v1/lockers/pingall', methods=['POST'])
+def set_locker_pingall():
+    data = request.json
+    cabinet_id = data.get('cabinet_id')
+
+    time.sleep(0.1)
+    rtu.pingcabinet(cabinet_id, "ping")
+
+    response = {
+        "Status_active": rtu.json_data
+    }
+    return jsonify(response)
+
+
+if __name__ == '__main__':
+    app.run(debug=True)

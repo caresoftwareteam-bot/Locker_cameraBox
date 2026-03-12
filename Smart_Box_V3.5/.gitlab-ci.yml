@@ -1,0 +1,75 @@
+stages:
+  - lint
+  - test
+
+image: python:3.13
+
+variables:
+  QT_QPA_PLATFORM: offscreen
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+
+# ==========================================================
+# Install dependencies for ALL jobs
+# ==========================================================
+before_script:
+  - echo "Updating system packages..."
+  - apt-get update -qq
+  - apt-get install -y -qq libgl1 libxkbcommon-x11-0
+  - echo "Installing Python dependencies..."
+  - python -m pip install --upgrade pip
+  - pip install -r requirements.txt
+  - echo "Dependencies installed ✅"
+
+# ==========================================================
+# 1️⃣ LINT STAGE
+# ==========================================================
+lint_check:
+  stage: lint
+  script:
+    - echo "Running syntax validation..."
+    - python -m py_compile apiboxBroadcast.py
+    - python -m py_compile rtugui1.py
+    - python -m py_compile Gui_smartBox.py
+    - python -m py_compile main.py
+    - echo "Syntax check passed ✅"
+
+# ==========================================================
+# 2️⃣ GUI TEST
+# ==========================================================
+gui_import_test:
+  stage: test
+  script:
+    - echo "Testing GUI imports..."
+    - python -c "import rtugui1"
+    - python -c "import Gui_smartBox"
+    - echo "GUI import OK ✅"
+
+# ==========================================================
+# 3️⃣ API TEST
+# ==========================================================
+api_test:
+  stage: test
+  script:
+    - echo "Testing Flask app initialization..."
+    - python -c "import apiboxBroadcast; print('Flask app OK')"
+
+    - echo "Testing API endpoint..."
+    - |
+      python - <<'EOF'
+      import apiboxBroadcast
+      from unittest.mock import patch
+
+      apiboxBroadcast.app.config["TESTING"] = True
+
+      with patch("rtugui1.apibox.connectbox", return_value=None):
+          with apiboxBroadcast.app.test_client() as client:
+              res = client.post("/api/v1/lockers/connect", json={})
+              print("Status:", res.status_code)
+              assert res.status_code == 200
+
+      print("API test passed ✅")
+      EOF

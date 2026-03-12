@@ -1,0 +1,76 @@
+stages:
+  - lint
+  - build
+  - size
+  - artifact
+
+image: python:3.11
+
+before_script:
+  - pip install --upgrade pip
+  - pip install flake8
+
+# ----------------------------
+# 1️⃣ LINT + SYNTAX CHECK
+# ----------------------------
+lint:
+  stage: lint
+  script:
+    - flake8 . || true
+    - python -m py_compile boot.py
+    - python -m py_compile main.py
+    - python -m py_compile rtu.py
+    - python -m py_compile hx711.py
+    - python -m py_compile wifi.py
+
+# ----------------------------
+# 2️⃣ CHECK REQUIRED FILES
+# ----------------------------
+build-check:
+  stage: build
+  script:
+    - test -f boot.py
+    - test -f main.py
+    - test -f rtu.py
+    - test -f hx711.py
+    - test -f wifi.py
+    - test -f configLogger.txt
+
+# ----------------------------
+# 3️⃣ SIZE CHECK (ESP32-S3)
+# ----------------------------
+size-check:
+  stage: size
+  script:
+    - echo "Calculating project size..."
+    - TOTAL_SIZE=$(du -cb *.py *.txt 2>/dev/null | tail -1 | awk '{print $1}')
+    - echo "Total project size: $TOTAL_SIZE bytes"
+
+    # กำหนด filesystem limit (ปรับได้)
+    - FS_LIMIT=1500000
+
+    - PERCENT=$(echo "scale=2; $TOTAL_SIZE*100/$FS_LIMIT" | bc)
+    - echo "Filesystem limit: $FS_LIMIT bytes"
+    - echo "Usage: $PERCENT %"
+
+    - |
+      if [ "$TOTAL_SIZE" -gt "$FS_LIMIT" ]; then
+        echo "ERROR: Project size exceeds filesystem limit!"
+        exit 1
+      fi
+
+# ----------------------------
+# 4️⃣ STORE ARTIFACT
+# ----------------------------
+artifact:
+  stage: artifact
+  script:
+    - echo "Saving project files"
+  artifacts:
+    paths:
+      - "*.py"
+      - "*.txt"
+      - "*.bin"
+    expire_in: 1 week
+  only:
+    - main

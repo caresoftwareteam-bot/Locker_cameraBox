@@ -1,0 +1,91 @@
+image: python:3.13
+
+stages:
+  - lint
+  - syntax
+  - size
+  - package
+
+before_script:
+  - python --version
+  - pip install --upgrade pip
+  - pip install flake8
+
+lint:
+  stage: lint
+  script:
+    - flake8 main.py --max-line-length=120 --ignore=E722,E401,F401,E302,E305,E226,W291,W391 || true
+
+syntax_check:
+  stage: syntax
+  script:
+    - python -m py_compile main.py
+
+memory_report:
+  stage: size
+  script:
+    - echo "Generating ESP32-S3 Memory Report..."
+    - |
+      if [ -f firmware.bin ]; then
+        SIZE=$(stat -c%s firmware.bin)
+        FLASH_TOTAL=$((16 * 1024 * 1024))
+        FREE=$((FLASH_TOTAL - SIZE))
+        PERCENT=$((SIZE * 100 / FLASH_TOTAL))
+
+        echo ""
+        echo "================ ESP32-S3 Memory Report ================"
+        echo "Flash Total : $FLASH_TOTAL bytes (16MB)"
+        echo "Firmware    : $SIZE bytes"
+        echo "Free Flash  : $FREE bytes"
+        echo "Usage       : $PERCENT %"
+        echo "========================================================"
+
+        if [ "$PERCENT" -ge 95 ]; then
+          echo "ERROR: Flash nearly full!"
+          exit 1
+        fi
+      else
+        echo "ERROR: firmware.bin not found"
+        exit 1
+      fi
+
+size_check:
+  stage: size
+  script:
+    - echo "Checking firmware size for ESP32-S3-CAM N16R8..."
+    - |
+      if [ -f firmware.bin ]; then
+        SIZE=$(stat -c%s firmware.bin)
+        FLASH_TOTAL=$((16 * 1024 * 1024))
+
+        PERCENT=$((SIZE * 100 / FLASH_TOTAL))
+
+        echo "Firmware size: $SIZE bytes"
+        echo "Flash total   : $FLASH_TOTAL bytes (16MB)"
+        echo "Usage         : $PERCENT %"
+
+        if [ "$PERCENT" -ge 80 ]; then
+          echo "WARNING: Flash usage over 80%"
+        fi
+
+        if [ "$PERCENT" -ge 95 ]; then
+          echo "ERROR: Flash nearly full!"
+          exit 1
+        fi
+      else
+        echo "No firmware.bin found"
+        exit 1
+      fi
+
+
+package:
+  stage: package
+  script:
+    - mkdir build
+    - cp main.py build/
+    - cp firmware.bin build/
+    - tar -czf camera_locker_build.tar.gz build
+  artifacts:
+    paths:
+      - camera_locker_build.tar.gz
+    expire_in: 1 week

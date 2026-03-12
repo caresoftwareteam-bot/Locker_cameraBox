@@ -1,0 +1,113 @@
+%Logger Config @2024
+%Parameter, function, Address, Size, Value
+id, 4, 0,2,5
+weigth mass, 4, 2,4,0
+Status door lock, 4, 6,2,1
+Status Charger , 4, 8,2,2
+Number Device, 4, 10,2,0
+BaudRate, 6, 12,2,9600
+idoffset, 6, 14,2,5
+Get_Register_file, 6, 16,2,0
+Write_Register_file, 6, 18,2,0
+Door lock EN, 6, 20,2,0
+Lamp EN, 6, 22,2,255
+Buzzer EN, 6, 24,2,0
+LEDOnBoard, 6, 26,2,0
+GPIO_OUT1, 6, 28,2,0
+GPIO_OUT2, 6, 30,2,0
+GPIO_OUT3, 6, 32,2,0
+GPIO_OUT4, 6, 34,2,0
+GPIO_IN1, 4, 36,2,0
+GPIO_IN2, 4, 38,2,0
+GPIO_IN3, 4, 40,2,0
+GPIO_IN4, 4, 42,2,0
+EnableWriteFile, 6, 44,2,0
+EnableReadFile, 6 , 46,2,0
+ResetSystem, 6, 48,2,0
+Enable WIFI Acc, 6, 100,2,3
+Enable WIFI Client, 6, 102,2,0
+SSID_Acc, 6, 104,16,logger2024
+Password Acc, 6, 120,16,123456789
+SSID_Client, 6, 136,16,n
+Password Client, 6, 152,16,n
+Type pattern LED , 6, 250,2,0
+Anima time pat1, 6, 252,2,0
+Anima time pat2, 6, 254,2,0
+Anima time pat3, 6, 256,2,0
+Anima time pat4, 6, 258,2,0
+Anima time pat5, 6, 260,2,0
+FrequencyDrive, 6, 262,2,0
+Pat 1 Color , 6, 264 ,4,65280
+Pat 1 Delay, 6, 268  ,2,0
+Pat 2 Color_step1, 6, 270 ,4,0
+Pat 2 Delay_step1, 6, 274,2,0
+Pat 2 Color_step2, 6, 276 ,2,0
+Pat 2 Delay_step2, 6, 280,2,0
+Pat 3 Color_step1, 6, 282 ,4,0
+Pat 3 Delay_step1, 6, 286,2,0
+Pat 3 Color_step2, 6, 288 ,4,0
+Pat 3 Delay_step2, 6, 292,2,0
+Pat 3 Color_step3, 6, 294 ,4,0
+Pat 3 Delay_step3, 6, 298,2,0
+Pat 4 Color_step1, 6, 300 ,4,0
+Pat 4 Delay_step1, 6, 304,2,0
+Pat 4 Color_step2, 6, 306 ,4,0
+Pat 4 Delay_step2, 6, 310,2,0
+Pat 4 Color_step3, 6, 312 ,4,0
+Pat 4 Delay_step3, 6, 316,2,0
+Pat 4 Color_step4, 6, 318 ,4,0
+Pat 4 Delay_step4, 6, 322,2,0
+Pat 5 Color_step1, 6, 324 ,4,0
+Pat 5 Delay_step1, 6, 328,2,0
+Pat 5 Color_step2, 6, 330 ,4,0
+Pat 5 Delay_step2, 6, 334,2,0
+Pat 5 Color_step3, 6, 336 ,4,0
+Pat 5 Delay_step3, 6, 340,2,0
+Pat 5 Color _step4, 6, 342 ,4,0
+Pat 5 Delay_step4, 6, 346,2,0
+Pat 5 Color_step5, 6, 348,4,0
+Pat 5 Delay_step5, 6, 352,2,0
+Type Drive  buzzer, 6, 500,2,0
+sound time pat1, 6, 502,2,0
+sound time pat2, 6, 504,2,0
+sound time pat3, 6,506,2,0
+sound time pat4, 6, 508,2,0
+sound time pat5, 6, 510,2,0
+Pat 1 Frequency, 6, 512,2,0
+Pat 1 Delay, 6, 514,2,0
+Pat 2 Freq_step1, 6, 516,2,0
+Pat 2 Delay_step1, 6, 518,2,0
+Pat 2 Freq_step2, 6, 520,2,0
+Pat 2 Delay_step2, 6, 522,2,0
+Pat 3 Freq_step1, 6, 524,2,0
+Pat 3 Delay_step1, 6, 526,2,0
+Pat 3 Freq_step2, 6, 528,2,0
+Pat 3 Delay_step2, 6, 530,2,0
+Pat 3 Freq_step3, 6, 532,2,0
+Pat 3 Delay_step3, 6, 534,2,0
+Pat 4 Freq_step1, 6, 536,2,0
+Pat 4 Delay_step1, 6, 538,2,0
+Pat 4 Frequ_step2, 6, 540,2,0
+Pat 4 Delay_step2, 6, 542,2,0
+Pat 4 Freq_step3, 6, 544,2,0
+Pat 4 Delay_step3, 6,546,2,0
+Pat 4 Freq_step4, 6, 548,2,0
+Pat 4 Delay_step4, 6, 550,2,0
+Pat 5 Freq_step1, 6, 552,2,0
+Pat 5 Delay_step1, 6, 554,2,0
+Pat 5 Freq_step2, 6, 556,2,0
+Pat 5 Delay_step2, 6, 558,2,0
+Pat 5 Freq_step3, 6, 560,2,0
+Pat 5 Delay_step3, 6, 562,2,0
+Pat 5 Freq_step4, 6, 564,2,0
+Pat 5 Delay_step4, 6, 566,2,0
+Pat 5 Freq_step5, 6, 568,2,99779
+Pat 5 Delay_step5, 6, 570,2,0
+RawvalueLoadcell , 4, 764,4,2
+WeightScaling, 4, 768,4,0
+iq3_offset_loadcell, 6, 772,4,-292930
+iq3_slop_loadcell, 6, 776,4,92
+RawValueOffsetZero, 6, 780,4,319789
+SetWeigthDevice , 6,784,2,1000
+SetWeigthDeviceBlock ,6, 786,2,5000
+Set Zero ,6, 788,2,0

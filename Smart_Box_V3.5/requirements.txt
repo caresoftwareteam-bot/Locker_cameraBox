@@ -1,0 +1,6 @@
+Flask
+minimalmodbus
+pyserial
+numpy
+PyQt5
+requests
